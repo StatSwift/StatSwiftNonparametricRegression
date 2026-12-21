@@ -1,0 +1,44 @@
+# StatSwiftNonparametricRegression
+
+以 Swift 配適局部線性模型並用逐筆刪除的預測誤差選頻寬。套件只依賴 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore)。使用 Swift 6.0 以上和 macOS 14 以上，在根目錄執行 `swift test`。
+
+## 在一個位置估計反應與斜率
+
+```swift
+import StatSwiftNonparametricRegression
+
+let model = try LocalLinearSmoother(x:[0,1,1,2,4,5], y:[1,2,3,1,6,9])
+let r = try model.fit(at:1.5,bandwidth:.fixed(2),kernel:.gaussian)
+print(r.estimate,r.slope,r.contributingCount,r.effectiveCount)
+let curve = try model.fit(at:[1.5,2,3],bandwidth:.fraction(0.8))
+print(curve.map(\.estimate))
+```
+
+[局部線性估計](docs/cards/local-linear.md)以查詢位置當作零點，因此截距就是該處的估計。斜率使用原始橫座標的單位。`effectiveCount` 是核權重的 Kish 有效筆數，與有正權重的筆數分開記錄。
+
+| 頻寬 | 計算方式 |
+|---|---|
+| `.fixed(h)` | 指定正數 h，單位和 x 相同 |
+| `.nearest(k)` | 訓練集中第 k 小的絕對距離 |
+| `.fraction(f)` | 以當次訓練集大小 m 取 k = ⌈fm⌉ |
+
+`.gaussian` 以 h 為標準差。`.uniform` 包含距離恰等於 h 的全部觀察。`.tricube` 在邊界的權重為零。當第 k 小距離為零時會回報 `zeroBandwidth`。有正權重的不同位置少於兩個時，斜率無法辨識。
+
+## 比較候選頻寬
+
+```swift
+import StatSwiftNonparametricRegression
+
+let m = try LocalLinearSmoother(x:[0,1,1,2,4,5], y:[1,2,3,1,6,9])
+let search = try m.crossValidation([.fraction(0.5),.fraction(0.8),.fraction(1)])
+for r in search.scores { print(r.bandwidth,r.failed,r.sumSquaredError as Any) }
+if let best = search.best { print(try m.leaveOneOut(best.bandwidth)) }
+```
+
+[留一交叉驗證](docs/cards/local-linear-cv.md)每次只抽走一列。相同橫座標的其他觀察留在訓練集。頻寬依刪除後的距離和 n−1 筆重新決定。失敗的候選保留失敗筆數，只在所有列均可預測的候選中選擇最小平方誤差和。若全部失敗，`best` 為 `nil`。
+
+## Rice 的 1,740 筆車道資料
+
+[StatSwiftDataFrame](https://github.com/StatSwift/StatSwiftDataFrame/blob/main/Examples/TextbookData.md) 提供配套檔的準備方式。可設定 `STATSWIFT_FLOW_OCC` 為準備完成的 `rice/flow-occ.tsv` 路徑，再執行 `swift test -c release --filter traffic`。例題、圖上讀值與逐點檢查收在 [StatSwiftExamples](https://github.com/StatSwift/StatSwiftExamples)。
+
+第 590 頁圖 14.28 的最低點為 0.28。使用內文的最近鄰半徑作為高斯標準差，以第 1 車道預測第 3 車道，在 0.05 至 0.80 間每次加 0.01，重算的最低點是 0.05。改用 0.001 至 0.05 的細網格，能預測全部觀察者中最低的是 0.009。這些是指定候選集合與實作規則下的結果，保留與圖形不同的事實。
