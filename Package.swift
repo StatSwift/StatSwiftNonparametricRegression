@@ -9,7 +9,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/StatSwift/StatSwiftMatrixCore.git",
-                 revision: "003a72ddfb0ef3a698e177f5ee49b92356bdf2d2")
+                 revision: "364d0990735659bde9c37070dea9e37b31d9e329")
     ],
     targets: [
         .target(name: "StatSwiftNonparametricRegression", dependencies: [
