@@ -19,7 +19,7 @@ formula_cards: []
 
 ## 問題和適用條件
 
-如何以鄰近觀察的一次或二次多項式估計平滑的迴歸函數，並給出標準誤？
+如何以鄰近觀察的一次或二次多項式估計平滑的迴歸函數，並給出標準誤與逐點信賴區間？
 
 輸入是一個連續預測變數 x、反應 y，以及選用的先驗權重 $w_i>0$。推論假設各筆誤差獨立，變異數為 $\sigma^2/w_i$，而且局部多項式的偏誤可以忽略。`gaussian` 另假設誤差接近常態。`symmetric` 用於對稱、長尾的誤差，標準誤是近似值。span 視為事先指定，標準誤不含選擇 span 的不確定性。
 
@@ -49,7 +49,17 @@ $$
 
 以 L 配適 $\tilde y$，用它的殘差代替 $e_i$。m 估計 bisquare 的 $\psi'$ 的平均，m 不為正時不輸出標準誤。
 
-**預測**。標準誤是 $s\sqrt{\sum_i l_i(x_0)^2/w_i}$，其中 $l_i$ 使用最後一次的 $w_ir_i$。t 區間的自由度是 $\delta_1^2/\delta_2$，不取整。區間是針對平均反應，不是新觀察值。
+**預測**。標準誤是 $s\sqrt{\sum_i l_i(x_0)^2/w_i}$，其中 $l_i$ 使用最後一次的 $w_ir_i$。
+
+**逐點信賴區間**。只在 `gaussian` 提供。信賴水準為 $1-\alpha$ 時，區間是
+
+$$
+\hat y(x_0)\pm t_{1-\alpha/2,\,\nu}\,s\sqrt{\sum_i l_i(x_0)^2/w_i},\qquad \nu=\delta_1^2/\delta_2
+$$
+
+ν 不取整。區間針對平均反應，不是新觀察值。每個位置各自計算，不是整條曲線的同時信賴帶。
+
+`symmetric` 保留標準誤，但不提供區間。它的 s 來自虛擬值，$l_i(x_0)$ 又含有由反應估出的穩健權重，因此標準誤只是近似值，不能保證 t 區間的涵蓋率。
 
 **無法計算時**。
 
@@ -60,7 +70,10 @@ $$
 | q 小於 1、span 不是有限正數 | `LocalRegressionError.invalidBandwidth` |
 | 過半的殘差在捨入誤差 $64\varepsilon\max|y_i|$ 以內，其他殘差不是 | `LoessError.zeroRobustScale` |
 | 穩健配適次數小於 2 | `LoessError.invalidIterations` |
-| $\delta_1\le n\varepsilon$，每一點都被完全配適 | 保留配適值，標準誤與自由度為 `nil` |
+| $\delta_1\le n\varepsilon$，每一點都被完全配適 | 保留配適值，標準誤與自由度為 `nil`，求區間時丟出 `LoessError.noResidualDegreesOfFreedom` |
+| 穩健配適的 m 不為正 | 保留配適值與自由度，標準誤為 `nil` |
+| 對穩健配適求信賴區間 | `LoessError.robustInterval` |
+| 信賴水準不在 0 與 1 之間 | `LoessError.invalidLevel` |
 
 全部殘差都在捨入誤差以內時，穩健權重為 1。
 
@@ -70,18 +83,25 @@ $$
 import StatSwiftNonparametricRegression
 let x = [0.0,1,1,2,3.5,4,6,7,8,9.5,10,12]
 let y = [1.2,1.9,1.4,2.8,3.1,3.6,4.4,3.7,3.2,2.9,20,1.1]
-let m = try LoessFit(x:x,y:y,span:0.75,degree:.linear,family:.symmetric())
-print(m.traceHat,m.equivalentParameters,m.robustnessWeights)
+let m = try LoessFit(x:x,y:y,span:0.75,degree:.linear)
+print(m.traceHat,m.equivalentParameters,m.degreesOfFreedom as Any)
 let p = try m.predict(at:5)
-print(p.estimate,p.standardError as Any,m.degreesOfFreedom as Any)
+print(p.estimate,p.standardError as Any)
+let band = try m.confidenceInterval(at:[2,5,8],level:0.95)
+print(band)
+
+let robust = try LoessFit(x:x,y:y,span:0.75,degree:.linear,family:.symmetric())
+print(robust.robustnessWeights,try robust.predict(at:5).estimate)
 ```
 
-95% 信賴區間是估計值加減標準誤乘以自由度 `degreesOfFreedom` 的 t 分位數。這個套件不含分配，t 分位數由呼叫端提供。`predict` 可以在資料範圍外求值，外插的誤差不反映在標準誤裡。
+第 11 筆是離群值，穩健權重會降低它的影響。t 分位數由 StatSwiftDistributions 計算。`predict` 與 `confidenceInterval` 可以在資料範圍外求值，外插的誤差不反映在標準誤與區間裡。
 
 ## 驗證依據
 
 - [Validation/loess.R](../../Validation/loess.R) 以 R 4.3.3 的 `loess(…, control = loess.control(surface = "direct", statistics = "exact"))` 產生參考值。七組設定包含 cars 資料、並列 x、離群值、先驗權重、一次與二次、span 大於 1，以及穩健迭代。配適值、兩個跡、兩個 delta、標準誤、自由度與穩健權重的容許誤差為 $10^{-12}\max(1,|\text{參考值}|)$。
-- 另以解析性質檢查：重建二次多項式、大平移、權重乘上常數，以及同半徑下與局部線性估計相同。
+- 四組非穩健設定另以 R 的 `predict(se = TRUE)` 與 `qt` 計算 95% 與 99.9% 的逐點區間，容許誤差相同。
+- 一次、無穩健迭代且先驗權重相等時，在 cars 與含並列 x 的資料上，以三種 span 和 `LocalLinearSmoother` 的 `.nearest(q)`、`.tricube` 比較。頻寬與有正權重的筆數完全相同，估計值的容許誤差為 $10^{-12}$。
+- 另以解析性質檢查：重建二次多項式、大平移，以及權重乘上常數。
 
 每個位置用 QR 直接求解，不形成交叉乘積矩陣，也不用 kd 樹內插。R 預設的 `surface = "interpolate"` 與 `statistics = "approximate"` 是近似值，會與這裡不同。建立模型時逐對計算平滑矩陣的列，時間最多隨 n 的三次方增加，記憶體隨 n 的平方增加。
 
@@ -91,5 +111,6 @@ print(p.estimate,p.standardError as Any,m.degreesOfFreedom as Any)
 - 同時有先驗與穩健權重時，R 的 `predict(se = TRUE)` 估計值只用穩健權重，和 `predict(se = FALSE)` 與配適值不一致。這裡兩種權重都用，與後者相同。
 - 局部秩不足時，R 改用廣義反矩陣並發出警告。這裡丟出錯誤。
 - $\psi'$ 的平均為負時，R 仍以負倍數產生虛擬值並回報 s。這裡回傳 `nil`。
+- R 對穩健配適仍可由 `predict(se = TRUE)` 的標準誤與自由度自行組成區間。這裡只給標準誤，求區間時丟錯。
 
 [實作](../../Sources/StatSwiftNonparametricRegression/Loess.swift) · [測試](../../Tests/StatSwiftNonparametricRegressionTests/LoessTests.swift)

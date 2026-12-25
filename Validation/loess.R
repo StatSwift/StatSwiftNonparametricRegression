@@ -19,6 +19,12 @@ reference <- function(label, x, y, at, span, degree, weights=rep(1, length(x)), 
   if (iterations > 1 && any(weights != 1)) show("estimate of predict(se=TRUE)", p$fit)
   show("standard error", p$se.fit)
   if (iterations > 1) show("robustness", m$robust)
+  # 逐點信賴區間只用於 gaussian。自由度 p$df 是 one.delta^2/two.delta。
+  if (iterations == 1) for (level in c(0.95, 0.999)) {
+    t <- qt((1-level)/2, p$df, lower.tail=FALSE)
+    show(paste("lower", level), p$fit-t*p$se.fit)
+    show(paste("upper", level), p$fit+t*p$se.fit)
+  }
   invisible(m)
 }
 points <- c(3, 4, 10.5, 15, 25, 27)

@@ -21,6 +21,48 @@ func loessReference(_ r:LoessReference) throws {
     #expect(close(m.robustnessWeights,robust,1e-12))
 }
 
+@Test("非穩健配適的逐點信賴區間和 R 一致",arguments:loessIntervalReferences)
+func loessInterval(_ r:LoessIntervalReference) throws {
+    let base=try #require(loessReferences.first { $0.name==r.name })
+    let d=base.data
+    let m=try LoessFit(x:d.x,y:d.y,weights:d.weights,span:base.span,degree:base.degree)
+    let band=try m.confidenceInterval(at:d.at,level:r.level)
+    #expect(close(band.map(\.lowerBound),r.lower,1e-12))
+    #expect(close(band.map(\.upperBound),r.upper,1e-12))
+    #expect(try m.confidenceInterval(at:d.at[2],level:r.level)==band[2])
+}
+
+@Test("穩健配適、完全配適與無效信賴水準不提供區間")
+func loessIntervalFailures() throws {
+    let d=LoessData.cars
+    let robust=try LoessFit(x:d.x,y:d.y,family:.symmetric())
+    #expect(try robust.predict(at:15).standardError != nil)
+    #expect(throws:LoessError.robustInterval) { try robust.confidenceInterval(at:15) }
+    #expect(throws:LoessError.robustInterval) { try robust.confidenceInterval(at:d.at) }
+    let m=try LoessFit(x:d.x,y:d.y)
+    for level in [0,1,-0.5,2,.nan] {
+        #expect(throws:LoessError.invalidLevel) { try m.confidenceInterval(at:15,level:level) }
+    }
+    #expect(throws:LocalRegressionError.invalidData) { try m.confidenceInterval(at:.infinity) }
+    let saturated=try LoessFit(x:(0..<8).map(Double.init),y:[3,1,4,1,5,9,2,6],span:0.5)
+    #expect(throws:LoessError.noResidualDegreesOfFreedom) { try saturated.confidenceInterval(at:3) }
+}
+
+@Test("一次、無穩健迭代且先驗權重相等時，與相同頻寬的 LocalLinearSmoother 一致",arguments:[0.4,0.6,1])
+func loessMatchesLocalLinear(_ span:Double) throws {
+    for d in [LoessData.cars,.outliers] {
+        let m=try LoessFit(x:d.x,y:d.y,span:span,degree:.linear)
+        let line=try LocalLinearSmoother(x:d.x,y:d.y)
+        for t in d.x+d.at {
+            let p=try m.predict(at:t),q=try line.fit(at:t,bandwidth:.nearest(m.neighbors),kernel:.tricube)
+            #expect(p.bandwidth==q.bandwidth && p.contributingCount==q.contributingCount)
+            #expect(abs(p.estimate-q.estimate)<=1e-12*max(1,abs(q.estimate)))
+        }
+        let fitted=try d.x.map { try line.fit(at:$0,bandwidth:.nearest(m.neighbors),kernel:.tricube).estimate }
+        #expect(close(m.fitted,fitted,1e-12))
+    }
+}
+
 @Test("鄰域筆數向下取整，span 大於 1 時半徑乘以 span 的平方根")
 func loessNeighborhood() throws {
     let x=(0..<10).map(Double.init),y=x.map { sin($0) }

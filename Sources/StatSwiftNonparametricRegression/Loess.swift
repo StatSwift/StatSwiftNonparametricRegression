@@ -1,11 +1,18 @@
 import Foundation
 import StatSwiftMatrixCore
+import StatSwiftDistributions
 
 public enum LoessError: Error, Sendable, Equatable {
     /// 穩健配適至少要兩次，第一次不含穩健權重。
     case invalidIterations
     /// 過半的觀察被配適到捨入誤差以內，其他觀察仍有殘差，無法決定穩健尺度。
     case zeroRobustScale
+    /// 信賴水準必須大於 0 且小於 1。
+    case invalidLevel
+    /// 穩健配適不提供信賴區間。
+    case robustInterval
+    /// 每一點都被完全配適，無法估計殘差標準誤。
+    case noResidualDegreesOfFreedom
 }
 
 public enum LoessDegree: Int, Sendable, Equatable, CaseIterable {
@@ -135,6 +142,36 @@ public struct LoessFit: Sendable {
             try Task.checkCancellation()
             return try predict(at:t)
         }
+    }
+
+    /// 平均反應的逐點信賴區間，使用自由度 δ₁²/δ₂ 的 t 分位數。只有 `.gaussian` 配適可用。
+    public func confidenceInterval(at point:Double,level:Double=0.95) throws -> ClosedRange<Double> {
+        try interval(at:point,quantile:criticalT(level))
+    }
+
+    /// 每個位置各自的信賴區間，不是整條曲線的同時信賴帶。
+    public func confidenceInterval(at grid:[Double],level:Double=0.95) throws -> [ClosedRange<Double>] {
+        let t=try criticalT(level)
+        return try grid.map { point in
+            try Task.checkCancellation()
+            return try interval(at:point,quantile:t)
+        }
+    }
+
+    private func criticalT(_ level:Double) throws -> Double {
+        guard level>0,level<1 else { throw LoessError.invalidLevel }
+        guard family == .gaussian else { throw LoessError.robustInterval }
+        guard let degreesOfFreedom else { throw LoessError.noResidualDegreesOfFreedom }
+        return try ContinuousDistribution.studentT(degreesOfFreedom:degreesOfFreedom)
+            .quantile((1-level)/2,upperTail:true)
+    }
+
+    private func interval(at point:Double,quantile t:Double) throws -> ClosedRange<Double> {
+        let p=try predict(at:point)
+        guard let error=p.standardError else { throw LoessError.noResidualDegreesOfFreedom }
+        let low=p.estimate.addingProduct(-t,error),high=p.estimate.addingProduct(t,error)
+        guard low.isFinite,high.isFinite,low<=high else { throw LocalRegressionError.numericalFailure }
+        return low...high
     }
 
     static func median(_ values:[Double]) -> Double {
