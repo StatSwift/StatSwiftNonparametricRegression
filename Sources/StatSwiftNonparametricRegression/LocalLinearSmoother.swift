@@ -12,6 +12,20 @@ public enum LocalKernel: Sendable, Equatable, CaseIterable {
     case uniform
     /// |u|<1 時權重為 (1−|u|³)³，其他為零。
     case tricube
+
+    /// 高斯核以最近一點的距離 minimum 為基準，避免全部權重同時下溢。其他核不使用 minimum。
+    func weight(_ u:Double,minimum:Double=0) -> Double {
+        switch self {
+        case .uniform: return abs(u)<=1 ? 1:0
+        case .tricube:
+            guard abs(u)<1 else { return 0 }
+            let v=1-abs(u)*u*u
+            return v*v*v
+        case .gaussian:
+            if abs(u)==minimum { return 1 }
+            return exp(-0.5*(abs(u)-minimum)*(abs(u)+minimum))
+        }
+    }
 }
 
 public enum LocalBandwidth: Sendable, Equatable {
@@ -85,8 +99,7 @@ public struct LocalLinearSmoother: Sendable {
         guard point.isFinite,row.map(x.indices.contains) != false else { throw LocalRegressionError.invalidData }
         let h:Double
         if let k=try bandwidth.rank(count:count-(row==nil ? 0:1)) {
-            let distances=x.indices.compactMap { i in i==row ? nil : abs(x[i]-point) }.sorted()
-            h=distances[k-1]
+            h=nearestDistance(k,from:point,excluding:row)
         } else if case .fixed(let width)=bandwidth { h=width }
         else { throw LocalRegressionError.invalidBandwidth }
         return try local(point,h,kernel,row)
@@ -98,6 +111,11 @@ public struct LocalLinearSmoother: Sendable {
             try Task.checkCancellation()
             return try fit(at:t,bandwidth:bandwidth,kernel:kernel)
         }
+    }
+
+    /// 第 k 小的絕對距離，並列者各算一筆。
+    func nearestDistance(_ k:Int,from point:Double,excluding row:Int?=nil) -> Double {
+        x.indices.compactMap { i in i==row ? nil : abs(x[i]-point) }.sorted()[k-1]
     }
 
     /// 權重以查詢位置為中心，距離除以頻寬。相同位置只需求一次核函數。
@@ -115,18 +133,6 @@ public struct LocalLinearSmoother: Sendable {
             }
             guard minimum.isFinite else { throw LocalRegressionError.numericalFailure }
         }
-        func weight(_ u:Double) -> Double {
-            switch kernel {
-            case .uniform: return abs(u)<=1 ? 1:0
-            case .tricube:
-                guard abs(u)<1 else { return 0 }
-                let v=1-abs(u)*u*u
-                return v*v*v
-            case .gaussian:
-                if abs(u)==minimum { return 1 }
-                return exp(-0.5*(abs(u)-minimum)*(abs(u)+minimum))
-            }
-        }
         func contribution(_ g:ObservationGroup) -> (Double,Double) {
             if let omitted, skip==g.x {
                 var z=MatrixAccumulator()
@@ -141,7 +147,7 @@ public struct LocalLinearSmoother: Sendable {
         for j in 0..<n {
             let g=groups[j]
             let u=(g.x-point)/h
-            let w=weight(u)
+            let w=kernel.weight(u,minimum:minimum)
             if w==0 { continue }
             let (c,z)=contribution(g)
             if c==0 { continue }
@@ -158,7 +164,7 @@ public struct LocalLinearSmoother: Sendable {
             // 座標過於集中或兩個乘積接近時，第二趟直接加總中心化乘積。
             var a=MatrixAccumulator(),b=MatrixAccumulator()
             for g in groups {
-                let u=(g.x-point)/h,w=weight(u)
+                let u=(g.x-point)/h,w=kernel.weight(u,minimum:minimum)
                 if w==0 { continue }
                 let (c,z)=contribution(g)
                 let d=u-avgX
