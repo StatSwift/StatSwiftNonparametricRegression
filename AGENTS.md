@@ -1,10 +1,10 @@
 <!-- statswift-guide:start 由 StatSwift 的 Tools/AgentGuides 產生，請勿手改這一段 -->
 # StatSwiftNonparametricRegression
 
-無母數迴歸。三種核權重的局部線性平滑、固定和最近鄰頻寬、刪除每一筆後的預測與交叉驗證。
+無母數迴歸。Nadaraya–Watson 核迴歸、局部線性平滑、留一交叉驗證與一次、二次和穩健 LOESS。
 
-- 公開入口：`LocalLinearSmoother`、`LocalBandwidth`、`LocalKernel`
-- 直接使用：[StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore)
+- 公開入口：`KernelRegression`、`LocalLinearSmoother`、`LoessFit`、`LocalBandwidth`、`LocalKernel`
+- 直接使用：[StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)、[StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore)
 - 建置與測試：在這個 repo 的根目錄執行 `swift test`
 
 StatSwift 一個套件一個 repo，共通規範放在主 repo [StatSwift](https://github.com/StatSwift/StatSwift)。以下的主 repo 文件，同層有 `../StatSwift` 時直接讀本機的檔案；沒有時用連結，需要 GitHub 的讀取權限。

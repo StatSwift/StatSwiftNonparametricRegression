@@ -1,6 +1,51 @@
 # StatSwiftNonparametricRegression
 
-以 Swift 配適局部線性模型與 LOESS，並用逐筆刪除的預測誤差選局部線性模型的頻寬。套件依賴 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者只用於 t 分位數。使用 Swift 6.0 以上和 macOS 14 以上，在根目錄執行 `swift test`。
+以 Swift 6 和 macOS 14 以上配適單一自變數的平滑曲線。三種方法都接受一一對應的有限觀察。相同位置可以有多筆資料。
+
+| 想估計的量 | 公開入口 | 選項 |
+|---|---|---|
+| 鄰近觀察的加權平均 | [KernelRegression](docs/cards/kernel-regression.md) | Nadaraya–Watson 局部常數、三種核、[留一選頻寬](docs/cards/kernel-regression-cv.md) |
+| 局部水準與斜率 | [LocalLinearSmoother](docs/cards/local-linear.md) | 局部直線、三種核、[留一選頻寬](docs/cards/local-linear-cv.md) |
+| 曲線、標準誤與逐點信賴區間 | [LoessFit](docs/cards/loess.md) | 一次或二次、先驗權重、穩健迭代。穩健配適不提供區間 |
+
+## 同一份資料比較三種方法
+
+```swift
+import StatSwiftNonparametricRegression
+
+let x = [0.0, 1, 2, 3, 4, 5]
+let y = [0.0, 2, 4, 6, 8, 10]
+let kernel = try KernelRegression(x: x, y: y)
+let line = try LocalLinearSmoother(x: x, y: y)
+let loess = try LoessFit(x: x, y: y, span: 1, degree: .linear)
+
+let mean = try kernel.fit(at: 0, bandwidth: .fixed(2), kernel: .uniform)
+let local = try line.fit(at: 0, bandwidth: .fixed(2), kernel: .uniform)
+print(mean.estimate, local.estimate, try loess.predict(at: 0).estimate)
+```
+
+端點 0 的均勻核納入前三筆，反應平均為 2。局部直線和一次 LOESS 沿著直線估計端點，結果接近 0。若只剩一個不同的橫座標，仍可估計局部平均。
+
+## 留一交叉驗證與整條曲線
+
+```swift
+import StatSwiftNonparametricRegression
+
+let m = try KernelRegression(x: [0, 1, 1, 2, 4, 5], y: [1, 2, 3, 1, 6, 9])
+let search = try m.crossValidation([.fixed(1), .nearest(3), .fraction(0.8)], kernel: .gaussian)
+if let best = search.best {
+    let curve = try m.fit(at: [1.5, 2, 3], bandwidth: best.bandwidth)
+    print(curve.map(\.estimate), curve.map(\.effectiveCount))
+}
+```
+
+`fit(at:bandwidth:kernel:excluding:)` 的排除索引沿用原始列序。留一驗證每次移除一筆後重新選取頻寬，保留其他同位置觀察。每個候選都列出失敗次數，只有全部可預測者才能獲選。高斯核使用相對權重，均勻核包含邊界，tricube 在邊界權重為零。
+
+## 重現驗算
+
+在套件根目錄執行 `swift test`。執行 `python3 Validation/validate-kernel.py` 可另以 R 和 Python 核對 `mtcars` 的 32 筆車重與油耗資料。加上 `--out <目錄>` 可保留輸入、曲線和逐項誤差。驗算涵蓋 81 個預測位置、9 種核與頻寬組合，以及每一筆留一預測。一次 LOESS 採 span 0.75 和 tricube 時，另與最近 24 筆的局部線性估計核對。
+
+實際配適不需要 R 或 Python。Swift 套件相依為 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者供 LOESS 使用 t 分位數。
 
 ## 在一個位置估計反應與斜率
 
