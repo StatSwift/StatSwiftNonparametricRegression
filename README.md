@@ -1,6 +1,6 @@
 # StatSwiftNonparametricRegression
 
-以 Swift 配適局部線性模型並用逐筆刪除的預測誤差選頻寬。套件只依賴 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore)。使用 Swift 6.0 以上和 macOS 14 以上，在根目錄執行 `swift test`。
+以 Swift 配適局部線性模型與 LOESS，並用逐筆刪除的預測誤差選局部線性模型的頻寬。套件依賴 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者只用於 t 分位數。使用 Swift 6.0 以上和 macOS 14 以上，在根目錄執行 `swift test`。
 
 ## 在一個位置估計反應與斜率
 
@@ -36,6 +36,33 @@ if let best = search.best { print(try m.leaveOneOut(best.bandwidth)) }
 ```
 
 [留一交叉驗證](docs/cards/local-linear-cv.md)每次只抽走一列。相同橫座標的其他觀察留在訓練集。頻寬依刪除後的距離和 n−1 筆重新決定。失敗的候選保留失敗筆數，只在所有列均可預測的候選中選擇最小平方誤差和。若全部失敗，`best` 為 `nil`。
+
+## 以 LOESS 估計曲線、標準誤與信賴區間
+
+```swift
+import StatSwiftNonparametricRegression
+
+let x = [0.0,1,1,2,3.5,4,6,7,8,9.5,10,12]
+let y = [1.2,1.9,1.4,2.8,3.1,3.6,4.4,3.7,3.2,2.9,20,1.1]
+let m = try LoessFit(x:x,y:y,span:0.75,degree:.linear)
+let p = try m.predict(at:5)
+print(p.estimate,p.standardError as Any,try m.confidenceInterval(at:5,level:0.95))
+
+let robust = try LoessFit(x:x,y:y,span:0.75,degree:.linear,family:.symmetric())
+print(try robust.predict(at:5).estimate,robust.robustnessWeights)
+```
+
+[LOESS](docs/cards/loess.md)以 tricube 權重做一次或二次局部多項式，每個位置直接求解，不做內插。可加先驗權重。預設是二次、span 0.75、`.gaussian`。
+
+| 入口 | 內容 |
+|---|---|
+| `LoessFit(x:y:weights:span:degree:family:)` | 配適值、殘差、穩健權重、平滑矩陣的跡、等價參數數、δ₁、δ₂、殘差標準誤 |
+| `LoessFit.predict(at:)` | 任一位置的估計值與標準誤 |
+| `LoessFit.confidenceInterval(at:level:)` | 平均反應的逐點信賴區間，只用於 `.gaussian`，穩健配適會丟錯 |
+| `LoessFit.degreesOfFreedom` | t 區間的自由度 δ₁²/δ₂ |
+| `.symmetric(iterations:)` | bisquare 穩健配適，次數包含第一次，預設 4 |
+
+span 小於 1 時取 ⌊n·span + 10⁻⁵⌋ 筆，與 R 的 `loess` 相同，和 `.fraction` 的向上取整不同。span 大於 1 時使用全部觀察，半徑再乘以 √span。
 
 ## Rice 的 1,740 筆車道資料
 
