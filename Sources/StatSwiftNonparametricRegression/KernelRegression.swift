@@ -205,3 +205,39 @@ extension KernelRegression {
         return KernelValidation(scores: scores, bestIndex: bestIndex)
     }
 }
+
+extension KernelRegression {
+    /// 以廣義交叉驗證選頻寬。每個候選都使用完整樣本，鄰居數包含該位置自己的觀察。
+    /// 內插與有任何一點無法估計的候選不參與選擇，同分時保留輸入較早者。
+    public func generalizedCrossValidation(_ bandwidths: [LocalBandwidth], kernel: LocalKernel = .gaussian) throws
+        -> LocalGCVValidation {
+        guard !bandwidths.isEmpty else { throw LocalRegressionError.invalidBandwidth }
+        let ranks = try bandwidths.map { try $0.rank(count: count) }
+        return LocalGCVValidation(scores: try zip(bandwidths, ranks).map { bandwidth, rank in
+            var sums = GCVAccumulator()
+            for i in x.indices {
+                try Task.checkCancellation()
+                let h: Double
+                if case .fixed(let width) = bandwidth { h = width }
+                else { h = neighborhood(at: x[i], rank: rank ?? 1, excluding: nil).radius }
+                guard h > 0 else {
+                    sums.failed += 1
+                    continue
+                }
+                guard h.isFinite else { throw LocalRegressionError.numericalFailure }
+                // 自己的權重為 1。只累加其他觀察的權重與反應差，殘差和 1 − Hᵢᵢ 都不必以相近的數相減。
+                var others = MatrixAccumulator(), contrast = MatrixAccumulator()
+                for j in x.indices where j != i {
+                    let w = weight(kernel, at: x[i], location: x[j], anchor: x[i], width: h)
+                    guard w.isFinite else { throw LocalRegressionError.numericalFailure }
+                    if w == 0 { continue }
+                    others.add(w)
+                    contrast.addProduct(w, y[i] / responseScale - y[j] / responseScale)
+                }
+                let mass = 1 + others.value
+                sums.add(residual: contrast.value / mass * responseScale, leverage: 1 / mass, complement: others.value / mass)
+            }
+            return try sums.score(bandwidth, count: count)
+        })
+    }
+}
