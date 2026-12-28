@@ -1,16 +1,16 @@
 # StatSwiftNonparametricRegression
 
-以 Swift 6 和 macOS 14 以上配適平滑曲線。前三種方法與懲罰樣條處理單一自變數，廣義加成模型處理好幾個自變數。所有方法都接受一一對應的有限觀察。相同位置可以有多筆資料。
+以 Swift 6 和 macOS 14 以上配適單一自變數的平滑曲線。三種方法都接受一一對應的有限觀察。相同位置可以有多筆資料。
 
 | 想估計的量 | 公開入口 | 選項 |
 |---|---|---|
 | 鄰近觀察的加權平均 | [KernelRegression](docs/cards/kernel-regression.md) | Nadaraya–Watson 局部常數、三種核、[留一選頻寬](docs/cards/kernel-regression-cv.md)、[GCV 選頻寬](docs/cards/local-regression-gcv.md) |
 | 局部水準與斜率 | [LocalLinearSmoother](docs/cards/local-linear.md) | 局部直線、三種核、[留一選頻寬](docs/cards/local-linear-cv.md)、[GCV 選頻寬](docs/cards/local-regression-gcv.md) |
 | 曲線、標準誤與逐點信賴區間 | [LoessFit](docs/cards/loess.md) | 一次或二次、先驗權重、穩健迭代。穩健配適不提供區間 |
-| 由資料決定平滑程度的曲線 | [PenalizedSplineFit](docs/cards/penalized-cubic-spline.md) | 懲罰三次迴歸樣條、平滑樣條、[REML 或 GCV 選平滑參數](docs/cards/gam-smoothing-selection.md) |
-| 好幾個自變數的平滑效果 | [GAMFit](docs/cards/generalized-additive-model.md) | 常態、二項、卜瓦松，線性項、權重、offset、逐點區間 |
 
-## 同一份資料比較三種局部方法
+要以懲罰彎曲程度代替選頻寬，或同時估計好幾個自變數的平滑效果，用 [StatSwiftAdditiveModels](https://github.com/StatSwift/StatSwiftAdditiveModels) 的[懲罰樣條與平滑樣條](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/penalized-cubic-spline.md)與[廣義加成模型](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/generalized-additive-model.md)。後者的反應也可以是比例或計數。兩個套件互不依賴，可以分開使用。
+
+## 同一份資料比較三種方法
 
 ```swift
 import StatSwiftNonparametricRegression
@@ -49,9 +49,7 @@ if let best = search.best {
 
 執行 `Rscript --vanilla Validation/gcv.R` 可用 R 獨立組出的平滑矩陣與 `loess` 核對 GCV，資料是 `mtcars` 與 `faithful`。
 
-執行 `Rscript --vanilla Validation/gam.R <輸出檔>` 可用 R 的 mgcv 重新產生懲罰樣條與廣義加成模型的參考值，約需一分鐘。mgcv 會警告內層迭代沒有收斂，因為腳本把收斂條件設得比預設嚴很多。
-
-實際配適不需要 R 或 Python。Swift 套件相依為 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者提供 LOESS、懲罰樣條與加成模型所需的分位數和 log gamma。
+實際配適不需要 R 或 Python。Swift 套件相依為 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者供 LOESS 使用 t 分位數。
 
 ## 在一個位置估計反應與斜率
 
@@ -129,32 +127,6 @@ print(try robust.predict(at:5).estimate,robust.robustnessWeights)
 | `.symmetric(iterations:)` | bisquare 穩健配適，次數包含第一次，預設 4 |
 
 span 小於 1 時取 ⌊n·span + 10⁻⁵⌋ 筆，與 R 的 `loess` 相同，和 `.fraction` 的向上取整不同。span 大於 1 時使用全部觀察，半徑再乘以 √span。
-
-## 懲罰樣條與廣義加成模型
-
-```swift
-import StatSwiftNonparametricRegression
-
-let speed = [4.0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25]
-let distance = [2.0, 13, 16, 10, 26, 22, 21, 35, 46, 33, 36, 41, 64, 50, 51, 66, 54, 93, 85]
-let curve = try PenalizedSplineFit(x: speed, y: distance)
-print(curve.effectiveDegreesOfFreedom, try curve.confidenceInterval(at: 21))
-
-let night = speed.indices.map { Double($0 % 2) }
-let m = try GAMFit(y: distance, smooths: [GAMSmooth(speed, knots: .count(6))], linear: [night], family: .poisson)
-print(m.linearCoefficients, try m.predict(at: GAMPoint(smooths: [21], linear: [1])).mean)
-```
-
-[懲罰樣條](docs/cards/penalized-cubic-spline.md)先放足夠的節點，再懲罰曲線的彎曲程度，所以不必選頻寬。[廣義加成模型](docs/cards/generalized-additive-model.md)把好幾條這樣的曲線相加，反應可以是連續值、比例或計數。
-
-| 入口 | 內容 |
-|---|---|
-| `SplineKnots` | `.count(k)` 放在分位數，`.at` 自行指定，`.everyPosition` 是平滑樣條 |
-| `GAMSmoothing` | `.automatic(.restrictedLikelihood)` 是預設，另有 `.automatic(.predictionError)` 與 `.fixed` |
-| `GAMFit.predict(at:)`、`confidenceInterval(at:level:)` | 反應平均、線性預測值的標準誤與逐點區間 |
-| `GAMFit.effect(ofSmooth:at:)`、`effectInterval(ofSmooth:at:level:)` | 一個自變數的置中曲線與逐點區間 |
-
-目前沒有張量積、隨機效果、平滑項的 p 值與其他分配。
 
 ## Rice 的 1,740 筆車道資料
 

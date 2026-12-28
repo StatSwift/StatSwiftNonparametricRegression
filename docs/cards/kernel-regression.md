@@ -31,7 +31,7 @@ $$
 
 高斯核採 $\exp(-u^2/2)$，$h$ 是標準差。均勻核包含 $|u|=1$，tricube 採 $\max(0,1-|u|^3)^3$，端點權重為零。以共同倍數縮放權重不改變平均或 Kish 有效筆數。另列計算中權重正值的觀察筆數。
 
-可指定固定正頻寬、第 $k$ 小絕對距離，或以 $k=\lceil fn\rceil$ 決定鄰居數。比例 $0<f\le 1$。同距離各算一筆，頻寬決定後套用完整核函數。高斯核也使用距離大於頻寬的觀察。若指定排除一列，先移除該列再求頻寬。距離為零時回報 `zeroBandwidth`，完全沒有正權重時回報 `insufficientSpread`。只有一個橫座標仍可估計平均。端點偏差可能較大，需要估計斜率時可用[局部線性迴歸](local-linear.md)。
+可指定固定正頻寬、第 $k$ 小絕對距離，或以 $k=\lceil fn\rceil$ 決定鄰居數。比例 $0<f\le 1$。同距離各算一筆，頻寬決定後套用完整核函數。高斯核也使用距離大於頻寬的觀察。若指定排除一列，先移除該列再求頻寬。距離為零時回報 `zeroBandwidth`，完全沒有正權重時回報 `insufficientSpread`。只有一個橫座標仍可估計平均。端點偏差可能較大，需要估計斜率時可用[局部線性迴歸](local-linear.md)。需要逐點區間時，可用 [LOESS](loess.md) 或 StatSwiftAdditiveModels 的[懲罰三次迴歸樣條](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/penalized-cubic-spline.md)。
 
 ## 使用範例
 
