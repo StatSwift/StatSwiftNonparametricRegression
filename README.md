@@ -4,8 +4,8 @@
 
 | 想估計的量 | 公開入口 | 選項 |
 |---|---|---|
-| 鄰近觀察的加權平均 | [KernelRegression](docs/cards/kernel-regression.md) | Nadaraya–Watson 局部常數、三種核、[留一選頻寬](docs/cards/kernel-regression-cv.md) |
-| 局部水準與斜率 | [LocalLinearSmoother](docs/cards/local-linear.md) | 局部直線、三種核、[留一選頻寬](docs/cards/local-linear-cv.md) |
+| 鄰近觀察的加權平均 | [KernelRegression](docs/cards/kernel-regression.md) | Nadaraya–Watson 局部常數、三種核、[留一選頻寬](docs/cards/kernel-regression-cv.md)、[GCV 選頻寬](docs/cards/local-regression-gcv.md) |
+| 局部水準與斜率 | [LocalLinearSmoother](docs/cards/local-linear.md) | 局部直線、三種核、[留一選頻寬](docs/cards/local-linear-cv.md)、[GCV 選頻寬](docs/cards/local-regression-gcv.md) |
 | 曲線、標準誤與逐點信賴區間 | [LoessFit](docs/cards/loess.md) | 一次或二次、先驗權重、穩健迭代。穩健配適不提供區間 |
 
 ## 同一份資料比較三種方法
@@ -45,6 +45,8 @@ if let best = search.best {
 
 在套件根目錄執行 `swift test`。執行 `python3 Validation/validate-kernel.py` 可另以 R 和 Python 核對 `mtcars` 的 32 筆車重與油耗資料。加上 `--out <目錄>` 可保留輸入、曲線和逐項誤差。驗算涵蓋 81 個預測位置、9 種核與頻寬組合，以及每一筆留一預測。一次 LOESS 採 span 0.75 和 tricube 時，另與最近 24 筆的局部線性估計核對。
 
+執行 `Rscript --vanilla Validation/gcv.R` 可用 R 獨立組出的平滑矩陣與 `loess` 核對 GCV，資料是 `mtcars` 與 `faithful`。
+
 實際配適不需要 R 或 Python。Swift 套件相依為 [StatSwiftMatrixCore](https://github.com/StatSwift/StatSwiftMatrixCore) 與 [StatSwiftDistributions](https://github.com/StatSwift/StatSwiftDistributions)，後者供 LOESS 使用 t 分位數。
 
 ## 在一個位置估計反應與斜率
@@ -81,6 +83,21 @@ if let best = search.best { print(try m.leaveOneOut(best.bandwidth)) }
 ```
 
 [留一交叉驗證](docs/cards/local-linear-cv.md)每次只抽走一列。相同橫座標的其他觀察留在訓練集。頻寬依刪除後的距離和 n−1 筆重新決定。失敗的候選保留失敗筆數，只在所有列均可預測的候選中選擇最小平方誤差和。若全部失敗，`best` 為 `nil`。
+
+## 以廣義交叉驗證選頻寬
+
+```swift
+import StatSwiftNonparametricRegression
+
+let m = try KernelRegression(x: [0, 1, 2, 3, 4, 5, 6, 7], y: [1, 2, 2, 4, 3, 5, 5, 7])
+let search = try m.generalizedCrossValidation([.fixed(0.8), .fixed(1.5), .fixed(3)])
+for r in search.scores { print(r.bandwidth, r.score as Any, r.trace as Any, r.residualVariance as Any) }
+if let best = search.best { print(try m.fit(at: 3.5, bandwidth: best.bandwidth).estimate) }
+```
+
+`KernelRegression` 與 `LocalLinearSmoother` 都有 `generalizedCrossValidation(_:kernel:)`。[GCV](docs/cards/local-regression-gcv.md) 以完整樣本計算 n·RSS/(n − tr H)²，其中 H 是平滑矩陣。每個候選回報分數、殘差平方和、tr H，以及殘差變異 RSS/(n − tr H)。內插的候選，以及有任何一點無法估計的候選，沒有分數，也不參與選擇。沒有合格的候選時，`best` 為 `nil`。
+
+GCV 假設誤差彼此不相關。觀察值有正相關時，例如時間序列，它會傾向選太小的頻寬。
 
 ## 以 LOESS 估計曲線、標準誤與信賴區間
 

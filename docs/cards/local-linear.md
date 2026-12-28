@@ -38,4 +38,4 @@ print(r.estimate,r.slope,r.effectiveCount)
 
 以獨立加權最小平方重算截距約 2.51549622 和斜率約 1.24661062。另檢查平移、重複位置、固定頻寬邊界，以及完整直線可重建。
 
-[實作](../../Sources/StatSwiftNonparametricRegression/LocalLinearSmoother.swift) · [測試](../../Tests/StatSwiftNonparametricRegressionTests/LocalLinearTests.swift)
+[實作](../../Sources/StatSwiftNonparametricRegression/LocalLinearSmoother.swift) · [測試](../../Tests/StatSwiftNonparametricRegressionTests/LocalLinearTests.swift) · [留一選頻寬](local-linear-cv.md) · [GCV 選頻寬](local-regression-gcv.md)

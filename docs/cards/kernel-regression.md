@@ -46,4 +46,4 @@ print(r.estimate, r.contributingCount, r.effectiveCount) // 2、3、3
 
 上例取前三列的平均。以 R 的直接加權平均、均勻核的 `ksmooth` 及 Python 的獨立加總，逐點比較 mtcars 的預測、頻寬與有效筆數。數值容許差為 $10^{-12}\max(1,|r|)$，其中 $r$ 是對照值，計數必須相同。另測重複位置、空鄰域、高斯遠尾與極端尺度。
 
-[實作](../../Sources/StatSwiftNonparametricRegression/KernelRegression.swift) · [測試](../../Tests/StatSwiftNonparametricRegressionTests/KernelRegressionTests.swift) · [驗算](../../Validation/validate-kernel.py) · [留一選頻寬](kernel-regression-cv.md)
+[實作](../../Sources/StatSwiftNonparametricRegression/KernelRegression.swift) · [測試](../../Tests/StatSwiftNonparametricRegressionTests/KernelRegressionTests.swift) · [驗算](../../Validation/validate-kernel.py) · [留一選頻寬](kernel-regression-cv.md) · [GCV 選頻寬](local-regression-gcv.md)
