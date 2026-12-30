@@ -9,9 +9,9 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/StatSwift/StatSwiftMatrixCore.git",
-                 revision: "e2aec6c350d709d54d2ca978683853059d2babb2"),
+                 revision: "ba839b4aebac74e4ebcc806ae596075627513c40"),
         .package(url: "https://github.com/StatSwift/StatSwiftDistributions.git",
-                 revision: "be42f9f91b26f7719e7a55cd072f8e7f6deac2c4")
+                 revision: "69f5f630387b9b6add75e1f953605e3f135bd26e")
     ],
     targets: [
         .target(name: "StatSwiftNonparametricRegression", dependencies: [

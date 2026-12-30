@@ -131,3 +131,8 @@ span 小於 1 時取 ⌊n·span + 10⁻⁵⌋ 筆，與 R 的 `loess` 相同，�
 [StatSwiftDataFrame](https://github.com/StatSwift/StatSwiftDataFrame/blob/main/Examples/TextbookData.md) 提供配套檔的準備方式。可設定 `STATSWIFT_FLOW_OCC` 為準備完成的 `rice/flow-occ.tsv` 路徑，再執行 `swift test -c release --filter traffic`。例題、圖上讀值與逐點檢查收在 [StatSwiftExamples](https://github.com/StatSwift/StatSwiftExamples)。
 
 第 590 頁圖 14.28 的最低點為 0.28。使用內文的最近鄰半徑作為高斯標準差，以第 1 車道預測第 3 車道，在 0.05 至 0.80 間每次加 0.01，重算的最低點是 0.05。改用 0.001 至 0.05 的細網格，能預測全部觀察者中最低的是 0.009。這些是指定候選集合與實作規則下的結果，保留與圖形不同的事實。
+
+## 局部推論與縱貫驗證
+
+- [局部水準和斜率的不確定性](docs/cards/local-inference.md) 可取得原始列序的等價權重及截距和斜率共變異數。殘差自由度與 GCV 選頻寬的分母分開回報。
+- [留一組與時間切分](docs/cards/local-validation-plan.md) 提供分組留出、帶間隔的連續區塊與只用過去的滾動預測，保留每折訓練與測試索引。
