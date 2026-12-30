@@ -8,6 +8,8 @@
 | 局部水準與斜率 | [LocalLinearSmoother](docs/cards/local-linear.md) | 局部直線、三種核、[留一選頻寬](docs/cards/local-linear-cv.md)、[GCV 選頻寬](docs/cards/local-regression-gcv.md) |
 | 曲線、標準誤與逐點信賴區間 | [LoessFit](docs/cards/loess.md) | 一次或二次、先驗權重、穩健迭代。穩健配適不提供區間 |
 
+要以懲罰彎曲程度代替選頻寬，或同時估計好幾個自變數的平滑效果，用 [StatSwiftAdditiveModels](https://github.com/StatSwift/StatSwiftAdditiveModels) 的[懲罰樣條與平滑樣條](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/penalized-cubic-spline.md)與[廣義加成模型](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/generalized-additive-model.md)。後者的反應也可以是比例或計數。兩個套件互不依賴，可以分開使用。
+
 ## 同一份資料比較三種方法
 
 ```swift

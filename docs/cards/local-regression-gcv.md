@@ -31,6 +31,8 @@ formula_cards: []
 
 需要逐筆刪除的預測誤差時，用核迴歸或局部線性的留一驗證，見[核迴歸的留一交叉驗證](kernel-regression-cv.md)與[局部線性的留一交叉驗證](local-linear-cv.md)。
 
+樣條與加成模型的平滑參數也可以用 GCV 選擇，見 StatSwiftAdditiveModels 的[選擇平滑參數](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/gam-smoothing-selection.md)。
+
 ## 統計規則
 
 固定頻寬規則後，完整樣本的配適值可寫成 $\hat y=H_hy$。第 $i$ 列是在 $x_i$ 估計時各筆反應的係數。令 $\mathrm{RSS}(h)=\sum_i(y_i-\hat y_i)^2$，則

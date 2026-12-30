@@ -19,6 +19,8 @@ formula_cards: []
 
 在某個自變數位置附近，如何由不同距離的觀察估計局部水準與斜率？
 
+只處理一個自變數。同時估計好幾個自變數的平滑效果時，用 StatSwiftAdditiveModels 的[廣義加成模型](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/generalized-additive-model.md)。
+
 ## 統計規則
 
 令 $u_i=(x_i-x_0)/h$。以核函數 $K(u_i)$ 為權重，最小化 $\sum_i K(u_i)(y_i-a-bu_i)^2$。截距 a 為局部估計值，原尺度的斜率為 b/h。可固定 h，或取訓練集中的第 k 小距離。

@@ -23,7 +23,7 @@ formula_cards: []
 
 輸入是一個連續預測變數 x、反應 y，以及選用的先驗權重 $w_i>0$。推論假設各筆誤差獨立，變異數為 $\sigma^2/w_i$，而且局部多項式的偏誤可以忽略。`gaussian` 另假設誤差接近常態。`symmetric` 用於對稱、長尾的誤差，標準誤是近似值。span 視為事先指定，標準誤不含選擇 span 的不確定性。
 
-不支援多個預測變數、缺值與零權重。
+不支援多個預測變數、缺值與零權重。有好幾個預測變數，或反應是比例或計數時，用 StatSwiftAdditiveModels 的[廣義加成模型](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/generalized-additive-model.md)。一個預測變數而要由資料決定平滑程度時，可用[懲罰三次迴歸樣條](https://github.com/StatSwift/StatSwiftAdditiveModels/blob/main/docs/cards/penalized-cubic-spline.md)。
 
 ## 統計規則
 
